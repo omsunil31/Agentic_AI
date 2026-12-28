@@ -1,33 +1,99 @@
-MY_QUESTION = "What is RAG in one sentence?"     # <- a question about YOUR corpus
+"""run_four_prompts.py — Instructor convenience script for W1 activity.
+
+Runs the same question through all four W1 system prompts and writes
+docs/runs/week1-activity.md with the side-by-side comparison.
+
+Usage:
+    python run_four_prompts.py "Explain quantum entanglement in two sentences."
+
+Produces:
+    docs/runs/week1-activity.md (with prompts A through D + headings)
+"""
+import sys
+from pathlib import Path
+
+from openai import OpenAI
+
+
+client = OpenAI()
+
+
 PROMPTS = {
-    "A · concise": "You are concise.",
-    "B · new-starter guide": "You are explaining to a new employee on their first day. Use plain words and one example.",
-    "C · poet": "You are a poet. Answer in four short rhyming lines.",
-    "D · impatient expert": "You are a brilliant but impatient expert. Be accurate and skip all pleasantries.",
+    "A": ("You are concise.", "Default — terse academic"),
+    "B": (
+        "You are a kindergarten teacher. Explain like the listener is five years old.",
+        "Kindergarten teacher — simple words, playful analogy",
+    ),
+    "C": (
+        "You are a Shakespearean poet. Reply in iambic verse where possible.",
+        "Shakespearean poet — iambic verse",
+    ),
+    "D": (
+        "You are a brilliant but impatient physicist. You explain accurately "
+        "but you don't have time for niceties.",
+        "Grumpy expert — accurate but dismissive",
+    ),
 }
 
-def ask(question: str, model: str = "gpt-4o-mini", temperature: float = 0.7) -> str:
-    """Single LLM Call. Returns the assistant's reply"""
+
+def ask_with_system_prompt(question: str, system_prompt: str,
+                            model: str = "gpt-4o-mini", temperature: float = 0.7) -> str:
     response = client.chat.completions.create(
-        model = model, 
-        temperature = temperature,
-        messages = [
-            {"role": "system", "content": "You are a yoga instructor"},
+        model=model,
+        temperature=temperature,
+        messages=[
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": question},
         ],
     )
     return response.choices[0].message.content
 
-if True:
-    out = [f"# Week 1 practice\n\n**Question (the same in every run):** {MY_QUESTION}\n"]
-    for name, system in PROMPTS.items():
-        answer = ask(MY_QUESTION, system=system)
-        out.append(f"## Prompt {name}\n\n**System prompt:** {system}\n\n{answer}\n")
-        print(f"--- {name}\n{answer}\n")
-    out.append("## What changed?\n\n<2–3 sentences: what stayed the same, what changed most, when you'd change the system prompt rather than anything else>\n")
-    notes = Path("../docs/runs/week1-practice.md")
-    if notes.exists():                    # never overwrite your written answers
-        print("already there, not overwritten:", notes)
+
+def main():
+    if len(sys.argv) < 2:
+        question = "Explain quantum entanglement in two sentences."
+        print(f"(no question given — using default: {question!r})\n")
     else:
-        notes.write_text("\n".join(out), encoding="utf-8")
-        print("wrote", notes)
+        question = sys.argv[1]
+
+    output_lines = [
+        "# Week 1 Activity — Voice Reshape",
+        "",
+        f"**Question (held constant across all four runs):** *{question}*",
+        "",
+        "---",
+        "",
+    ]
+
+    for letter, (system_prompt, label) in PROMPTS.items():
+        print(f"Running Prompt {letter} — {label}...")
+        answer = ask_with_system_prompt(question, system_prompt)
+        output_lines.extend([
+            f"## Prompt {letter} — {label}",
+            "",
+            f"**System prompt:** {system_prompt!r}",
+            "",
+            "**Answer:**",
+            "",
+            f"> {answer}",
+            "",
+            "---",
+            "",
+        ])
+
+    output_lines.extend([
+        "## What changed?",
+        "",
+        "_(Fill in your 2-3 sentence observation here. Notice what stayed the "
+        "same across all four answers, and what changed the most.)_",
+        "",
+    ])
+
+    output_path = Path("docs/runs/week1-activity.md")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text("\n".join(output_lines))
+    print(f"\nWrote {output_path}")
+
+
+if __name__ == "__main__":
+    main()
