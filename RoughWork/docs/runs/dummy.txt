@@ -1,0 +1,4 @@
+python -c 'from src.pipeline.models import Question
+print(Question(Question="Hi Sunil"))
+print(Question(Question="Hi Sanvi"))
+'
